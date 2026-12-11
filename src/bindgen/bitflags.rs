@@ -165,7 +165,7 @@ impl FlagValueFold<'_> {
 
 impl Fold for FlagValueFold<'_> {
     fn fold_expr(&mut self, node: syn::Expr) -> syn::Expr {
-        // bitflags 2 doesn't expose `bits` publically anymore, and the documented way to
+        // bitflags 2 doesn't expose `bits` publicly anymore, and the documented way to
         // combine flags is using the `bits` method, e.g.
         // ```
         // bitflags! {
