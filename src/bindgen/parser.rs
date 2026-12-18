@@ -792,7 +792,7 @@ impl Parse {
             if let syn::Visibility::Public(_) = item.vis {
             } else {
                 warn!("Skip {}::{} - (not `pub`).", crate_name, item.ident);
-                return;
+                continue;
             }
 
             let path = Path::new(item.ident.unraw().to_string() + impl_path.name());
