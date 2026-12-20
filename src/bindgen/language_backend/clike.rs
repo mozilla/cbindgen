@@ -12,11 +12,17 @@ use std::io::Write;
 
 pub struct CLikeLanguageBackend<'a> {
     config: &'a Config,
+    /// Set once the namespaces were closed inside the `#ifdef __cplusplus`
+    /// block that closes `extern "C"`, so that `close_namespaces` skips them.
+    namespaces_closed: bool,
 }
 
 impl<'a> CLikeLanguageBackend<'a> {
     pub fn new(config: &'a Config) -> Self {
-        Self { config }
+        Self {
+            config,
+            namespaces_closed: false,
+        }
     }
 
     fn write_enum_variant<W: Write>(&mut self, out: &mut SourceWriter<W>, u: &EnumVariant) {
@@ -66,22 +72,30 @@ impl<'a> CLikeLanguageBackend<'a> {
         g.write_internal(self, self.config, out, false);
     }
 
+    /// The namespaces to open, outermost first, or none if the output has no
+    /// C++ namespaces.
+    fn namespaces(&self) -> Vec<&'a str> {
+        let config: &'a Config = self.config;
+        let mut ret = vec![];
+        if config.language != Language::Cxx && !config.cpp_compatible_c() {
+            return ret;
+        }
+        if let Some(ref namespace) = config.namespace {
+            ret.push(&**namespace);
+        }
+        if let Some(ref namespaces) = config.namespaces {
+            for namespace in namespaces {
+                ret.push(&**namespace);
+            }
+        }
+        ret
+    }
+
     fn open_close_namespaces<W: Write>(&mut self, out: &mut SourceWriter<W>, open: bool) {
-        let mut namespaces =
-            if self.config.language != Language::Cxx && !self.config.cpp_compatible_c() {
-                vec![]
-            } else {
-                let mut ret = vec![];
-                if let Some(ref namespace) = self.config.namespace {
-                    ret.push(&**namespace);
-                }
-                if let Some(ref namespaces) = self.config.namespaces {
-                    for namespace in namespaces {
-                        ret.push(&**namespace);
-                    }
-                }
-                ret
-            };
+        if !open && self.namespaces_closed {
+            return;
+        }
+        let mut namespaces = self.namespaces();
 
         if namespaces.is_empty() {
             return;
@@ -1015,6 +1029,13 @@ impl LanguageBackend for CLikeLanguageBackend<'_> {
             }
 
             if b.config.cpp_compatible_c() {
+                // The namespaces are closed right after this, in a block with
+                // the same condition, so close them in this one instead.
+                for namespace in self.namespaces().into_iter().rev() {
+                    write!(out, "}}  // namespace {namespace}");
+                    out.new_line();
+                }
+                self.namespaces_closed = true;
                 out.write("#endif  // __cplusplus");
                 out.new_line();
             }
