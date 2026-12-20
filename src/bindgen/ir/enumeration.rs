@@ -1216,15 +1216,35 @@ impl Enum {
                     for field in body.fields.iter().skip(skip_fields) {
                         out.new_line();
                         match field.ty {
-                            Type::Array(ref ty, ref length) => {
+                            Type::Array(..) => {
                                 // arrays are not assignable in C++ so we
-                                // need to manually copy the elements
-                                write!(out, "for (int i = 0; i < {}; i++)", length.as_str());
-                                out.open_brace();
-                                write!(out, "::new (&result.{}.{}[i]) (", variant_name, field.name);
-                                language_backend.write_type(out, ty);
-                                write!(out, ")({}[i]);", arg_renamer(&field.name));
-                                out.close_brace(false);
+                                // need to manually copy the elements, with
+                                // one loop per dimension of a nested array
+                                let mut element = &field.ty;
+                                let mut subscripts = String::new();
+                                let mut depth = 0;
+                                while let Type::Array(ref ty, ref length) = *element {
+                                    let index = array_index_name(depth);
+                                    write!(
+                                        out,
+                                        "for (int {index} = 0; {index} < {}; {index}++)",
+                                        length.as_str()
+                                    );
+                                    out.open_brace();
+                                    subscripts.push_str(&format!("[{index}]"));
+                                    element = ty;
+                                    depth += 1;
+                                }
+                                write!(
+                                    out,
+                                    "::new (&result.{}.{}{subscripts}) (",
+                                    variant_name, field.name
+                                );
+                                language_backend.write_type(out, element);
+                                write!(out, ")({}{subscripts});", arg_renamer(&field.name));
+                                for _ in 0..depth {
+                                    out.close_brace(false);
+                                }
                             }
                             ref ty => {
                                 write!(out, "::new (&result.{}.{}) (", variant_name, field.name);
@@ -1536,4 +1556,12 @@ impl Enum {
             variant.simplify_standard_types(config);
         }
     }
+}
+
+/// The name of the loop index for one dimension of an array, `i` for the outermost.
+fn array_index_name(depth: usize) -> String {
+    const NAMES: [&str; 4] = ["i", "j", "k", "l"];
+    NAMES
+        .get(depth)
+        .map_or_else(|| format!("i{depth}"), |name| (*name).to_owned())
 }
