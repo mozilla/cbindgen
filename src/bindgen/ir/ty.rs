@@ -556,7 +556,9 @@ impl Type {
                 is_nullable: false,
                 is_ref: false,
             }),
-            "SyncUnsafeCell" | "UnsafeCell" | "Cell" => Some(generic.into_owned()),
+            "SyncUnsafeCell" | "UnsafeCell" | "Cell" | "Wrapping" | "Saturating" => {
+                Some(generic.into_owned())
+            }
             "ManuallyDrop" | "MaybeUninit" | "Pin" if config.language != Language::Cxx => {
                 Some(generic.into_owned())
             }

@@ -196,6 +196,7 @@ cbindgen contains the following hardcoded mappings (again completely ignoring na
 * PhantomPinned => *evaporates*, can only appear as the field of a type  
 * () => *evaporates*, can only appear as the field of a type
 * MaybeUninit<T>, ManuallyDrop<T>, and Pin<T> => T
+* Wrapping<T> and Saturating<T> => T
 
 
 
