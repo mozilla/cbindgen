@@ -1,5 +1,7 @@
 # unreleased
 
+      * Treat `std::num::Wrapping<T>` and `std::num::Saturating<T>` as `T`, like `Cell<T>`,
+        since both are `#[repr(transparent)]`.
       * Emit `&str`, `&CStr`, and arrays thereof as C string literals, and byte-string
         (`b"..."`) constants as `uint8_t[]` arrays, instead of dropping them.
 
