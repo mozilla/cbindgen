@@ -25,8 +25,5 @@ void root(Foo x);
 
 #ifdef __cplusplus
 }  // extern "C"
-#endif  // __cplusplus
-
-#ifdef __cplusplus
 }  // namespace constants
 #endif  // __cplusplus

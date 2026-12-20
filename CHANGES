@@ -1,5 +1,7 @@
 # unreleased
 
+      * With `cpp_compat` and a namespace in C output, close the namespaces in the same
+        `#ifdef __cplusplus` block as `extern "C"` instead of a second identical block.
       * Emit `&str`, `&CStr`, and arrays thereof as C string literals, and byte-string
         (`b"..."`) constants as `uint8_t[]` arrays, instead of dropping them.
 
