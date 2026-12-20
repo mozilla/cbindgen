@@ -13,11 +13,11 @@ use crate::bindgen::config::Profile;
 use crate::bindgen::error::Error;
 use crate::bindgen::ir::Cfg;
 
-/// Parse a dependency string used in Cargo.lock
-fn parse_dep_string(dep_string: &str) -> (&str, Option<&str>) {
-    let split: Vec<&str> = dep_string.split_whitespace().collect();
+/// Parse a dependency string used in Cargo.lock, or return `None` if it's empty
+fn parse_dep_string(dep_string: &str) -> Option<(&str, Option<&str>)> {
+    let mut split = dep_string.split_whitespace();
 
-    (split[0], split.get(1).copied())
+    Some((split.next()?, split.next()))
 }
 
 /// A collection of metadata for a library from cargo.
@@ -139,8 +139,11 @@ impl Cargo {
         dependencies
             .unwrap()
             .iter()
-            .map(|dep| {
-                let (dep_name, dep_version) = parse_dep_string(dep);
+            .filter_map(|dep| {
+                let Some((dep_name, dep_version)) = parse_dep_string(dep) else {
+                    warn!("Skipping an empty dependency of {} in the lock file", package.name);
+                    return None;
+                };
 
                 // If a version was not specified find the only package with the name of the dependency
                 let dep_version = dep_version.or_else(|| {
@@ -175,7 +178,7 @@ impl Cargo {
                     version: dep_version.map(|v| v.to_owned()),
                 };
 
-                (package_ref, cfg)
+                Some((package_ref, cfg))
             })
             .collect()
     }
@@ -251,5 +254,25 @@ impl Cargo {
             expand_features,
             profile,
         )
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::parse_dep_string;
+
+    #[test]
+    fn parses_dep_strings() {
+        assert_eq!(parse_dep_string("serde"), Some(("serde", None)));
+        assert_eq!(
+            parse_dep_string("serde 1.0.0 (registry+https://github.com/rust-lang/crates.io-index)"),
+            Some(("serde", Some("1.0.0")))
+        );
+    }
+
+    #[test]
+    fn empty_dep_string_is_none() {
+        assert_eq!(parse_dep_string(""), None);
+        assert_eq!(parse_dep_string("   "), None);
     }
 }
