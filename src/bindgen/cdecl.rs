@@ -6,7 +6,7 @@ use std::io::Write;
 
 use crate::bindgen::config::Layout;
 use crate::bindgen::declarationtyperesolver::DeclarationType;
-use crate::bindgen::ir::{ConstExpr, Function, GenericArgument, Type};
+use crate::bindgen::ir::{ConstExpr, Function, GenericArgument, Static, Type};
 use crate::bindgen::language_backend::LanguageBackend;
 use crate::bindgen::writer::{ListType, SourceWriter};
 use crate::bindgen::{Config, Language};
@@ -173,7 +173,7 @@ impl CDecl {
                     .map(|(ref name, ref ty)| (name.clone(), CDecl::from_type(ty, config)))
                     .collect();
                 self.declarators.push(CDeclarator::Ptr {
-                    is_const: false,
+                    is_const,
                     is_nullable: true,
                     is_ref: false,
                 });
@@ -379,6 +379,18 @@ pub fn write_func<F: Write, LB: LanguageBackend>(
     config: &Config,
 ) {
     CDecl::from_func(f, layout, config).write(language_backend, out, Some(f.path().name()), config);
+}
+
+pub fn write_static<F: Write, LB: LanguageBackend>(
+    language_backend: &mut LB,
+    out: &mut SourceWriter<F>,
+    s: &Static,
+    config: &Config,
+) {
+    // Qualify the binding independently of any pointee or function return type.
+    let mut cdecl = CDecl::new();
+    cdecl.build_type(&s.ty, !s.mutable, config);
+    cdecl.write(language_backend, out, Some(&s.export_name), config);
 }
 
 pub fn write_field<F: Write, LB: LanguageBackend>(

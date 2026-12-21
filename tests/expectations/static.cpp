@@ -18,6 +18,14 @@ extern Foo FOO;
 
 extern const Bar BAR;
 
+extern const uint32_t *const SHARED;
+
+extern uint32_t *const UNIQUE;
+
+extern const uint32_t *REPLACEABLE;
+
+extern void (*const CALLBACK)();
+
 void root();
 
 }  // extern "C"

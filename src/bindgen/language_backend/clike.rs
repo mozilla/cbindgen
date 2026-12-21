@@ -757,11 +757,7 @@ impl LanguageBackend for CLikeLanguageBackend<'_> {
 
         self.write_documentation(out, &s.documentation);
         out.write("extern ");
-        if let Type::Ptr { is_const: true, .. } = s.ty {
-        } else if !s.mutable {
-            out.write("const ");
-        }
-        cdecl::write_field(self, out, &s.ty, &s.export_name, self.config);
+        cdecl::write_static(self, out, s, self.config);
         out.write(";");
 
         condition.write_after(self.config, out);
