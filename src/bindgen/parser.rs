@@ -7,6 +7,7 @@ use std::collections::{HashMap, HashSet};
 use std::fs::File;
 use std::io::Read;
 use std::path::{Path as FilePath, PathBuf as FilePathBuf};
+use std::rc::Rc;
 
 use syn::ext::IdentExt;
 
@@ -98,8 +99,8 @@ struct Parser<'a> {
     config: &'a Config,
 
     parsed_crates: HashSet<String>,
-    cache_src: HashMap<FilePathBuf, Vec<syn::Item>>,
-    cache_expanded_crate: HashMap<String, Vec<syn::Item>>,
+    cache_src: HashMap<FilePathBuf, Rc<Vec<syn::Item>>>,
+    cache_expanded_crate: HashMap<String, Rc<Vec<syn::Item>>>,
 
     cfg_stack: Vec<Cfg>,
 
@@ -215,7 +216,8 @@ impl Parser<'_> {
                     src_path: "".to_owned(),
                     error: x,
                 })?;
-                self.cache_expanded_crate.insert(pkg.name.clone(), i.items);
+                self.cache_expanded_crate
+                    .insert(pkg.name.clone(), Rc::new(i.items));
             }
 
             self.cache_expanded_crate.get(&pkg.name).unwrap().clone()
@@ -253,7 +255,7 @@ impl Parser<'_> {
                     error: x,
                 })?;
 
-                vacant_entry.insert(i.items).clone()
+                vacant_entry.insert(Rc::new(i.items)).clone()
             }
             Entry::Occupied(occupied_entry) => occupied_entry.get().clone(),
         };
