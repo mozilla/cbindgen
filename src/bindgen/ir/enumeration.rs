@@ -162,8 +162,7 @@ impl EnumVariant {
             .unwrap_or(&config.enumeration.rename_variant_name_fields);
 
         let body = match variant.fields {
-            syn::Fields::Unit => VariantBody::Empty(annotations),
-            syn::Fields::Named(ref fields) => {
+            syn::Fields::Named(ref fields) if !fields.named.is_empty() => {
                 let path = Path::new(format!("{}_Body", variant.ident));
                 let name = body_rule
                     .apply(
@@ -189,7 +188,7 @@ impl EnumVariant {
                     inline_casts: false,
                 }
             }
-            syn::Fields::Unnamed(ref fields) => {
+            syn::Fields::Unnamed(ref fields) if !fields.unnamed.is_empty() => {
                 let path = Path::new(format!("{}_Body", variant.ident));
                 let name = body_rule
                     .apply(
@@ -223,6 +222,8 @@ impl EnumVariant {
                     inline_casts,
                 }
             }
+            // Unit, empty tuple and empty struct variants all have just a discriminant.
+            _ => VariantBody::Empty(annotations),
         };
 
         Ok(EnumVariant::new(
