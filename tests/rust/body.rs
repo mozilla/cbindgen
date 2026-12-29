@@ -6,15 +6,15 @@ pub struct MyFancyStruct {
 
 #[repr(C)]
 pub enum MyFancyEnum {
-    Foo,
+    Foo(),
     Bar(i32),
     Baz(i32),
 }
 
 #[repr(C)]
 pub enum MyCLikeEnum {
-    Foo1,
-    Bar1,
+    Foo1(),
+    Bar1 {},
     Baz1,
 }
 
@@ -32,7 +32,7 @@ pub struct MyFancyStruct_Prepended {
 
 #[repr(C)]
 pub enum MyFancyEnum_Prepended {
-    Foo_Prepended,
+    Foo_Prepended {},
     Bar_Prepended(i32),
     Baz_Prepended(i32),
 }

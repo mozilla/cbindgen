@@ -1,5 +1,7 @@
 # unreleased
 
+      * Treat empty tuple and struct enum variants like unit variants instead
+        of generating empty payload structs (#684).
       * Emit `&str`, `&CStr`, and arrays thereof as C string literals, and byte-string
         (`b"..."`) constants as `uint8_t[]` arrays, instead of dropping them.
 
