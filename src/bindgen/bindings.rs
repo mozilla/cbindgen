@@ -4,7 +4,7 @@
 
 use std::borrow::Cow;
 use std::cell::RefCell;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::fs::File;
 use std::io::{BufWriter, Write};
@@ -79,6 +79,47 @@ impl Bindings {
         let mut any = false;
         self.struct_map.for_items(path, |s| any |= s.is_transparent);
         any
+    }
+
+    /// Count the array dimensions visible in C++ after expanding type aliases
+    /// and transparent structs. Stop at pointers: their addresses are comparable.
+    pub(crate) fn array_depth(&self, ty: &Type) -> usize {
+        let mut depth = 0;
+        let mut seen = HashSet::new();
+        let mut ty = ty.clone();
+        loop {
+            match ty {
+                Type::Array(element, _) => {
+                    depth += 1;
+                    ty = *element;
+                }
+                Type::Ptr {
+                    is_ref: true,
+                    ty: inner,
+                    ..
+                } => ty = *inner,
+                Type::Path(path) => {
+                    // Nested instantiations like Pair<Pair<u8>> share a name
+                    // but have different arguments at each level.
+                    if !seen.insert(path.clone()) {
+                        break;
+                    }
+                    let mut alias = None;
+                    self.typedef_map
+                        .for_items(path.path(), |t| alias = Some(t.clone()));
+                    self.struct_map.for_items(path.path(), |s| {
+                        if s.is_transparent {
+                            alias = s.as_typedef();
+                        }
+                    });
+                    let Some(alias) = alias else { break };
+                    let args = alias.generic_params.call(path.name(), path.generics());
+                    ty = alias.aliased.specialize(&args);
+                }
+                _ => break,
+            }
+        }
+        depth
     }
 
     /// Peels through typedefs to allow resolving structs.

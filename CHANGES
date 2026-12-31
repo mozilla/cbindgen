@@ -2,6 +2,8 @@
 
       * Emit `&str`, `&CStr`, and arrays thereof as C string literals, and byte-string
         (`b"..."`) constants as `uint8_t[]` arrays, instead of dropping them.
+      * Compare array fields element by element in derived C++ equality operators,
+        including arrays behind type aliases and transparent structs (#985).
 
 # 0.29.4
 

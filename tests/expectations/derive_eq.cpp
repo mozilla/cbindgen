@@ -93,8 +93,69 @@ union Bar {
   }
 };
 
+using Bytes = uint8_t[12];
+
+template<typename T>
+using Pair = T[2];
+
+struct Rows {
+  Bytes rows[2];
+  Pair<Pair<uint16_t>> pairs;
+
+  bool operator==(const Rows& aOther) const {
+    for (::std::size_t i0 = 0; i0 < sizeof(this->rows) / sizeof(this->rows[0]); ++i0) {
+      for (::std::size_t i1 = 0; i1 < sizeof(this->rows[i0]) / sizeof(this->rows[i0][0]); ++i1) {
+        if (!(this->rows[i0][i1] == aOther.rows[i0][i1])) {
+          return false;
+        }
+      }
+    }
+    for (::std::size_t i0 = 0; i0 < sizeof(this->pairs) / sizeof(this->pairs[0]); ++i0) {
+      for (::std::size_t i1 = 0; i1 < sizeof(this->pairs[i0]) / sizeof(this->pairs[i0][0]); ++i1) {
+        if (!(this->pairs[i0][i1] == aOther.pairs[i0][i1])) {
+          return false;
+        }
+      }
+    }
+    return true;
+  }
+  bool operator!=(const Rows& aOther) const {
+    return !(*this == aOther);
+  }
+};
+
+using Buffer = Bytes;
+
+struct Packet {
+  uint32_t size_t;
+  Bytes data;
+  Buffer buffer;
+
+  bool operator==(const Packet& aOther) const {
+    if (!(this->size_t == aOther.size_t)) {
+      return false;
+    }
+    for (::std::size_t i0 = 0; i0 < sizeof(this->data) / sizeof(this->data[0]); ++i0) {
+      if (!(this->data[i0] == aOther.data[i0])) {
+        return false;
+      }
+    }
+    for (::std::size_t i0 = 0; i0 < sizeof(this->buffer) / sizeof(this->buffer[0]); ++i0) {
+      if (!(this->buffer[i0] == aOther.buffer[i0])) {
+        return false;
+      }
+    }
+    return true;
+  }
+  bool operator!=(const Packet& aOther) const {
+    return !(*this == aOther);
+  }
+};
+
 extern "C" {
 
 Foo root(Bar aBar);
+
+Rows read_packet(Packet aPacket);
 
 }  // extern "C"

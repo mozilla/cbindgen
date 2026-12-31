@@ -854,7 +854,7 @@ impl Type {
             Type::Ptr { ref ty, is_ref, .. } => !is_ref || ty.can_cmp_eq(),
             Type::Path(..) => true,
             Type::Primitive(ref p) => p.can_cmp_eq(),
-            Type::Array(..) => false,
+            Type::Array(ref element, _) => element.can_cmp_eq(),
             Type::FuncPtr { .. } => true,
         }
     }

@@ -16,3 +16,27 @@ pub enum Bar {
 pub extern "C" fn root(bar: Bar) -> Foo {
     unimplemented!();
 }
+
+pub type Bytes = [u8; 12];
+pub type Pair<T> = [T; 2];
+
+#[repr(transparent)]
+pub struct Buffer(Bytes);
+
+#[repr(C)]
+pub struct Packet {
+    size_t: u32,
+    data: Bytes,
+    buffer: Buffer,
+}
+
+#[repr(C)]
+pub struct Rows {
+    rows: [Bytes; 2],
+    pairs: Pair<Pair<u16>>,
+}
+
+#[no_mangle]
+pub extern "C" fn read_packet(packet: Packet) -> Rows {
+    unimplemented!();
+}

@@ -50,11 +50,32 @@ typedef union {
   FooParen_Body foo_paren;
 } Bar;
 
+typedef uint8_t Bytes[12];
+
+typedef uint16_t Pair_u16[2];
+
+typedef Pair_u16 Pair_Pair_u16[2];
+
+typedef struct {
+  Bytes rows[2];
+  Pair_Pair_u16 pairs;
+} Rows;
+
+typedef Bytes Buffer;
+
+typedef struct {
+  uint32_t size_t;
+  Bytes data;
+  Buffer buffer;
+} Packet;
+
 #ifdef __cplusplus
 extern "C" {
 #endif // __cplusplus
 
 Foo root(Bar aBar);
+
+Rows read_packet(Packet aPacket);
 
 #ifdef __cplusplus
 }  // extern "C"
