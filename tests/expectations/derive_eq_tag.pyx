@@ -37,4 +37,23 @@ cdef extern from *:
     FooNamed_Body foo_named;
     FooParen_Body foo_paren;
 
+  ctypedef uint8_t Bytes[12];
+
+  ctypedef uint16_t Pair_u16[2];
+
+  ctypedef Pair_u16 Pair_Pair_u16[2];
+
+  cdef struct Rows:
+    Bytes rows[2];
+    Pair_Pair_u16 pairs;
+
+  ctypedef Bytes Buffer;
+
+  cdef struct Packet:
+    uint32_t size_t;
+    Bytes data;
+    Buffer buffer;
+
   Foo root(Bar aBar);
+
+  Rows read_packet(Packet aPacket);

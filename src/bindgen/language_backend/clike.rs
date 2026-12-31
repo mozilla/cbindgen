@@ -116,6 +116,46 @@ impl<'a> CLikeLanguageBackend<'a> {
         self.config.language == Language::C && self.config.style.generate_typedef()
     }
 
+    fn write_array_comparison<W: Write>(
+        &self,
+        out: &mut SourceWriter<W>,
+        fields: &[Field],
+        depths: &[usize],
+        other: &str,
+        equal: bool,
+    ) {
+        for (field, &depth) in fields.iter().zip(depths) {
+            let condition = field.cfg.to_condition(self.config);
+            condition.write_before(self.config, out);
+            let mut member = field.name.clone();
+            for dim in 0..depth {
+                // sizeof works for both inline arrays and aliases, including
+                // array bounds that aren't in scope at this use site.
+                let length = format!("sizeof(this->{member}) / sizeof(this->{member}[0])");
+                write!(
+                    out,
+                    "for (::std::size_t i{dim} = 0; i{dim} < {length}; ++i{dim})"
+                );
+                out.open_brace();
+                member.push_str(&format!("[i{dim}]"));
+            }
+            if equal {
+                write!(out, "if (!(this->{member} == {other}.{member}))");
+            } else {
+                write!(out, "if (this->{member} != {other}.{member})");
+            }
+            out.open_brace();
+            write!(out, "return {};", !equal);
+            out.close_brace(false);
+            for _ in 0..depth {
+                out.close_brace(false);
+            }
+            condition.write_after(self.config, out);
+            out.new_line();
+        }
+        write!(out, "return {equal};");
+    }
+
     fn write_derived_cpp_ops<W: Write>(&mut self, out: &mut SourceWriter<W>, s: &Struct) {
         let mut wrote_start_newline = false;
 
@@ -261,7 +301,24 @@ impl<'a> CLikeLanguageBackend<'a> {
             out.close_brace(false);
         }
 
-        let skip_fields = s.has_tag_field as usize;
+        let options = &self.config.structure;
+        let derive_eq = options.derive_eq(&s.annotations) && s.can_derive_eq();
+        let derive_neq = options.derive_neq(&s.annotations) && s.can_derive_eq();
+        let derive_order = s.fields.len() == 1
+            && s.fields[0].ty.can_cmp_order()
+            && (options.derive_lt(&s.annotations)
+                || options.derive_lte(&s.annotations)
+                || options.derive_gt(&s.annotations)
+                || options.derive_gte(&s.annotations));
+        if !derive_eq && !derive_neq && !derive_order {
+            return;
+        }
+        let fields = &s.fields[s.has_tag_field as usize..];
+        let depths: Vec<_> = fields
+            .iter()
+            .map(|f| out.bindings().array_depth(&f.ty))
+            .collect();
+        let has_arrays = depths.iter().any(|&depth| depth != 0);
 
         macro_rules! emit_op {
             ($op_name:expr, $op:expr, $conjuc:expr) => {{
@@ -287,52 +344,48 @@ impl<'a> CLikeLanguageBackend<'a> {
                     other
                 );
                 out.open_brace();
-                out.write("return ");
-                let vec: Vec<_> = s
-                    .fields
-                    .iter()
-                    .skip(skip_fields)
-                    .map(|field| format!("{} {} {}.{}", field.name, $op, other, field.name))
-                    .collect();
-                out.write_vertical_source_list(
-                    self,
-                    &vec[..],
-                    ListType::Join(&format!(" {}", $conjuc)),
-                    |_, out, s| write!(out, "{}", s),
-                );
-                out.write(";");
+                if has_arrays && $op == "!=" && derive_eq {
+                    write!(out, "return !(*this == {other});");
+                } else if has_arrays {
+                    self.write_array_comparison(out, fields, &depths, &other, $op == "==");
+                } else {
+                    out.write("return ");
+                    let vec: Vec<_> = fields
+                        .iter()
+                        .map(|field| format!("{} {} {}.{}", field.name, $op, other, field.name))
+                        .collect();
+                    out.write_vertical_source_list(
+                        self,
+                        &vec[..],
+                        ListType::Join(&format!(" {}", $conjuc)),
+                        |_, out, s| write!(out, "{}", s),
+                    );
+                    out.write(";");
+                }
                 out.close_brace(false);
             }};
         }
 
-        if self.config.structure.derive_eq(&s.annotations) && s.can_derive_eq() {
+        if derive_eq {
             emit_op!("eq", "==", "&&");
         }
-        if self.config.structure.derive_neq(&s.annotations) && s.can_derive_eq() {
+        if derive_neq {
             emit_op!("neq", "!=", "||");
         }
-        if self.config.structure.derive_lt(&s.annotations)
-            && s.fields.len() == 1
-            && s.fields[0].ty.can_cmp_order()
-        {
+        // Array aliases cannot use scalar ordering, just like inline arrays.
+        if !derive_order || has_arrays {
+            return;
+        }
+        if self.config.structure.derive_lt(&s.annotations) {
             emit_op!("lt", "<", "&&");
         }
-        if self.config.structure.derive_lte(&s.annotations)
-            && s.fields.len() == 1
-            && s.fields[0].ty.can_cmp_order()
-        {
+        if self.config.structure.derive_lte(&s.annotations) {
             emit_op!("lte", "<=", "&&");
         }
-        if self.config.structure.derive_gt(&s.annotations)
-            && s.fields.len() == 1
-            && s.fields[0].ty.can_cmp_order()
-        {
+        if self.config.structure.derive_gt(&s.annotations) {
             emit_op!("gt", ">", "&&");
         }
-        if self.config.structure.derive_gte(&s.annotations)
-            && s.fields.len() == 1
-            && s.fields[0].ty.can_cmp_order()
-        {
+        if self.config.structure.derive_gte(&s.annotations) {
             emit_op!("gte", ">=", "&&");
         }
     }

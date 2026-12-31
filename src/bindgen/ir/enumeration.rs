@@ -1365,9 +1365,14 @@ impl Enum {
                     condition.write_before(config, out);
                     write!(
                         out,
-                        "case {}::{}: return {} == {}.{};",
+                        "case {}::{}: return {}{} == {}.{};",
                         self.tag.as_ref().unwrap(),
                         variant.export_name,
+                        if variant_name == other.as_ref() {
+                            "this->"
+                        } else {
+                            ""
+                        },
                         variant_name,
                         other,
                         variant_name
